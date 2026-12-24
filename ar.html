@@ -405,16 +405,43 @@ function world() {
 }
 
 /* ---------- กล้อง ---------- */
-async function startCam() {
+async function startCam(force) {
   audioOn();
-  if (camOn) return;
+  if (camOn && !force) return;
+  const v = $('cam');
   try {
+    if (v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; }
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-    $('cam').srcObject = stream; await $('cam').play(); camOn = true;
+    v.srcObject = stream; await v.play(); camOn = true;
+    camLastT = -1; camStuck = 0;
   } catch (e) {
     camOn = false;
   }
 }
+// กล้องค้าง: เกิดเมื่อจอดับ สลับแอป หรือส่งเครื่องให้เพื่อน ให้เปิดกล้องใหม่เอง
+let camLastT = -1, camStuck = 0, camFixing = false;
+async function fixCam() {
+  if (camFixing) return; camFixing = true;
+  try { await startCam(true); } finally { camFixing = false; }
+}
+function camDead() {
+  const v = $('cam'), s = v.srcObject;
+  if (!s) return true;
+  const t = s.getVideoTracks()[0];
+  return !t || t.readyState === 'ended' || t.muted || v.paused;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && camOn) setTimeout(fixCam, 300);
+});
+window.addEventListener('pageshow', () => { if (camOn) setTimeout(fixCam, 300); });
+setInterval(() => {
+  if (!camOn || document.visibilityState !== 'visible') return;
+  const v = $('cam');
+  if (camDead()) { fixCam(); return; }
+  if (v.currentTime === camLastT) { if (++camStuck >= 2) { camStuck = 0; fixCam(); } }
+  else camStuck = 0;
+  camLastT = v.currentTime;
+}, 1500);
 
 /* ---------- หน้าลงทะเบียน ---------- */
 function homeView() {
@@ -566,7 +593,9 @@ function render() {
     $('panel').replaceChildren(h('div', { class: 'card' },
       h('div', { class: 'big ' + (right ? 'ok' : 'bad') }, st.myChoice === null ? 'ไม่ได้ตอบ!' : (ME.team === 'tf' ? (right ? 'ได้ตั๋วเครื่องบิน!' : 'ตั๋วหลุดมือ!') : (right ? 'รอด! วิ่งหนี +' + fmt(me.lastGain || 0) + ' ม.' : 'ผิด! ซอมบี้ใกล้เข้ามา'))),
       h('div', { class: 'q', style: 'margin-top:6px' }, 'คำตอบที่ถูก: ' + st.q.options[st.q.answer]),
-      h('div', { class: 'small', style: 'margin-top:4px' }, st.q.why), cam));
+      h('div', { class: 'small', style: 'margin-top:4px' }, st.q.why),
+      ME.team === 'tf' ? h('div', { class: 'small', style: 'margin-top:8px; color:#f2c230' }, 'ทีมเราเก็บตั๋ว · ระยะหนีซอมบี้เป็นของทั้งหมู่ ได้จากทีมคัดแยกตอบถูก (ซอมบี้ขยับเข้ามา 8 ม. ทุกรอบ)') : null,
+      h('button', { class: 'ghost', style: 'margin-top:8px; width:100%', onclick: fixCam }, 'กล้องค้าง? แตะเพื่อเปิดใหม่'), cam));
   } else if (st.phase === 'end') {
     if (!endPlayed) {
       endPlayed = true;
