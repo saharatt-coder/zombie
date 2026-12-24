@@ -25,6 +25,25 @@
   @keyframes lunge { 50% { transform:scale(1.15) translateY(-10px); } }
   @media (prefers-reduced-motion: reduce) { .z svg, .lunge .z svg { animation:none; } .z { transition:none; } }
 
+  #chase { position:fixed; left:12px; right:12px; height:58px; display:none; pointer-events:none; z-index:5;
+           background:rgba(10,14,12,.62); border:1px solid rgba(255,255,255,.14); border-radius:14px; overflow:hidden; }
+  #chase .lbl { position:absolute; left:50%; transform:translateX(-50%); top:2px; font-size:11px; color:#cfd8cf; white-space:nowrap; }
+  #chase .zz { position:absolute; left:6px; bottom:2px; display:flex; transition:left 1.2s ease; }
+  #chase .crew { position:absolute; bottom:2px; display:flex; transform:translateX(-50%); transition:left 1.2s ease; }
+  #chase .crew svg { overflow:visible; }
+  .crew .legA, .crew .armB { animation:swingA .42s ease-in-out infinite; transform-box:view-box; }
+  .crew .legB, .crew .armA { animation:swingB .42s ease-in-out infinite; transform-box:view-box; }
+  .crew .legA, .crew .legB { transform-origin:10px 19px; }
+  .crew .armA, .crew .armB { transform-origin:10px 12px; }
+  .crew .bob { animation:bob .21s ease-in-out infinite alternate; }
+  .crew svg + svg .legA, .crew svg + svg .legB, .crew svg + svg .armA, .crew svg + svg .armB { animation-delay:-.2s; }
+  @keyframes swingA { 0%,100% { transform:rotate(32deg); } 50% { transform:rotate(-32deg); } }
+  @keyframes swingB { 0%,100% { transform:rotate(-32deg); } 50% { transform:rotate(32deg); } }
+  @keyframes bob { from { transform:translateY(0); } to { transform:translateY(-1.5px); } }
+  #chase.caught .crew * { animation:none !important; }
+  #chase.caught .crew { filter:grayscale(1) brightness(.7); }
+  #chase.caught .crew svg { transform:rotate(-80deg) translateX(-8px); }
+  @media (prefers-reduced-motion: reduce) { .crew * { animation:none !important; } #chase .crew, #chase .zz { transition:none; } }
   #hud { position:fixed; top:0; left:0; right:0; padding:calc(env(safe-area-inset-top) + 10px) 14px 10px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; pointer-events:none; }
   .pill { background:var(--panel); border-radius:14px; padding:8px 12px; backdrop-filter:blur(4px); }
   .gap { font-size:30px; font-weight:800; line-height:1.1; }
@@ -107,6 +126,7 @@
 <div id="seek"></div>
 <div id="radar"><i id="rt"></i><i id="rz"></i><span></span></div>
 <div id="hud"></div>
+<div id="chase"></div>
 <div id="panel"></div>
 
 <script>
@@ -291,6 +311,51 @@ const HORDE = [
   { x: -230, tint: '#8fa860', s: .82, z: 2 },
   { x: 40, tint: '#6aa85c', s: .9, z: 2 }
 ];
+// ตัวละครลูกเสือ (ชาย) และเนตรนารี (หญิง) ของหมู่เรา วิ่งหนีซอมบี้ในแถบด้านบน ผ้าผูกคอเป็นสีของห้อง
+const ROOM_COLORS = ['#4ea8ff', '#ff8a3d', '#c77dff', '#2ee6c0'];
+function scoutSvg(girl, scarf) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', 28); svg.setAttribute('height', 39); svg.setAttribute('viewBox', '0 0 20 28'); svg.setAttribute('aria-hidden', 'true');
+  const el = (t, a, parent) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); (parent || svg).append(e); return e; };
+  const skin = '#f0c495', khaki = '#c8a467', dark = '#4a3b22';
+  const bob = el('g', { class: 'bob' });
+  const lA = el('g', { class: 'legA' }, bob), lB = el('g', { class: 'legB' }, bob);
+  [lA, lB].forEach(g => { el('rect', { x: 8.8, y: 18, width: 2.6, height: 8, rx: 1.2, fill: girl ? skin : dark }, g); el('rect', { x: 8.2, y: 25.2, width: 4, height: 2, rx: 1, fill: '#2b2118' }, g); });
+  if (girl) el('path', { d: 'M5.5 17 L14.5 17 L16 22 L4 22 Z', fill: '#24365e' }, bob);
+  else el('rect', { x: 6.5, y: 17, width: 7, height: 4, rx: 1, fill: dark }, bob);
+  const aB = el('g', { class: 'armB' }, bob);
+  el('rect', { x: 9, y: 11, width: 2.4, height: 7, rx: 1.2, fill: skin }, aB);
+  el('rect', { x: 6, y: 10, width: 8, height: 8.5, rx: 2, fill: khaki }, bob);
+  el('path', { d: 'M7 10 L13 10 L10 15 Z', fill: scarf }, bob);
+  const aA = el('g', { class: 'armA' }, bob);
+  el('rect', { x: 9, y: 11, width: 2.4, height: 7, rx: 1.2, fill: skin }, aA);
+  el('circle', { cx: 10, cy: 6, r: 3.8, fill: skin }, bob);
+  if (girl) {
+    el('path', { d: 'M6.2 6 Q6.5 1.6 10 1.8 Q13.6 1.6 13.8 6 Q12 3.8 10 4 Q8 3.8 6.2 6 Z', fill: '#2b1d12' }, bob);
+    el('ellipse', { cx: 5.6, cy: 6.8, rx: 1.3, ry: 2.6, fill: '#2b1d12' }, bob);
+  } else {
+    el('path', { d: 'M5.8 5 Q6.5 1.2 11 1.6 Q15 2 14.6 4.6 Q10 3.6 5.8 5 Z', fill: '#3d4a26' }, bob);
+  }
+  el('circle', { cx: 11.6, cy: 6, r: .6, fill: '#1a1a1a' }, bob);
+  return svg;
+}
+let chaseCrew = null;
+function buildChase() {
+  const col = ROOM_COLORS[Math.max(0, ROOMS.indexOf(ME.room))];
+  const zz = h('div', { class: 'zz' });
+  ['#7bb85a', '#8fa860', '#6aa85c'].forEach(t => { const z = zombieSvg(t); z.setAttribute('width', 24); z.setAttribute('height', 38); zz.append(z); });
+  chaseCrew = h('div', { class: 'crew', style: 'left:60%' }, scoutSvg(false, col), scoutSvg(true, col));
+  $('chase').replaceChildren(zz, chaseCrew, h('div', { class: 'lbl' }, 'ซอมบี้ ← ระยะห่าง → หมู่ของเรา'));
+}
+function placeChase(gap, caught) {
+  const c = $('chase'); if (!chaseCrew) return;
+  c.style.display = 'block';
+  c.style.top = ($('hud').getBoundingClientRect().bottom + 4) + 'px';
+  // ระยะห่าง 0–40 ม. วางระหว่าง 22%–88% ของแถบ ซอมบี้อยู่ซ้ายสุด
+  const pct = caught ? 20 : 22 + Math.max(0, Math.min(40, gap)) / 40 * 66;
+  chaseCrew.style.left = pct + '%';
+  c.classList.toggle('caught', !!caught);
+}
 function buildHorde() {
   $('horde').replaceChildren(...HORDE.map(z => { const d = h('div', { class: 'z' }); d.style.left = z.x + 'px'; d.style.zIndex = z.z; d.append(zombieSvg(z.tint)); return d; }));
 }
@@ -477,7 +542,7 @@ function homeView() {
 
 /* ---------- เล่นเกม ---------- */
 function playView() {
-  heartLoop();
+  heartLoop(); buildChase();
   buildTarget(); requestAnimationFrame(world);
   setInterval(poll, isCaptain() ? 2500 : 4000); poll();
   setInterval(tick, 250);
@@ -540,6 +605,7 @@ function render() {
     h('div', { class: 'pill', style: 'text-align:right' },
       h('div', { class: 'small' }, me.caught ? 'สถานะ' : 'ซอมบี้ห่าง'),
       h('div', { class: 'gap ' + (me.caught || gap < 10 ? 'danger' : 'safe') }, me.caught ? 'โดนกัด!' : (started ? fmt(gap) : '20') + ' ม.')));
+  placeChase(started ? gap : 20, me.caught);
 
   const key = st.phase + '|' + st.round + '|' + st.myChoice + '|' + (found[st.round] ? 1 : 0);
   if (key === lastKey) { updateVotes(); return; }
@@ -591,10 +657,10 @@ function render() {
   } else if (st.phase === 'reveal') {
     const right = st.myChoice !== null && st.myChoice === st.q.answer;
     $('panel').replaceChildren(h('div', { class: 'card' },
-      h('div', { class: 'big ' + (right ? 'ok' : 'bad') }, st.myChoice === null ? 'ไม่ได้ตอบ!' : (ME.team === 'tf' ? (right ? 'ได้ตั๋วเครื่องบิน!' : 'ตั๋วหลุดมือ!') : (right ? 'รอด! วิ่งหนี +' + fmt(me.lastGain || 0) + ' ม.' : 'ผิด! ซอมบี้ใกล้เข้ามา'))),
+      h('div', { class: 'big ' + (right ? 'ok' : 'bad') }, st.myChoice === null ? 'ไม่ได้ตอบ!' : (ME.team === 'tf' ? (right ? 'ได้ตั๋ว + กันซอมบี้!' : 'ตั๋วหลุดมือ!') : (right ? 'รอด! วิ่งหนี +' + fmt(me.lastGain || 0) + ' ม.' : 'ผิด! ซอมบี้ใกล้เข้ามา'))),
       h('div', { class: 'q', style: 'margin-top:6px' }, 'คำตอบที่ถูก: ' + st.q.options[st.q.answer]),
       h('div', { class: 'small', style: 'margin-top:4px' }, st.q.why),
-      ME.team === 'tf' ? h('div', { class: 'small', style: 'margin-top:8px; color:#f2c230' }, 'ทีมเราเก็บตั๋ว · ระยะหนีซอมบี้เป็นของทั้งหมู่ ได้จากทีมคัดแยกตอบถูก (ซอมบี้ขยับเข้ามา 8 ม. ทุกรอบ)') : null,
+      ME.team === 'tf' ? h('div', { class: 'small', style: 'margin-top:8px; color:#f2c230' }, right ? 'ได้ตั๋ว 1 ใบ และซอมบี้ไม่เข้าใกล้หมู่เราในรอบนี้ (+8 ม.)' : 'ตอบผิด ไม่ได้ตั๋ว และไม่ได้กันซอมบี้ (ซอมบี้ขยับเข้ามา 8 ม. ทุกรอบ)') : null,
       h('button', { class: 'ghost', style: 'margin-top:8px; width:100%', onclick: fixCam }, 'กล้องค้าง? แตะเพื่อเปิดใหม่'), cam));
   } else if (st.phase === 'end') {
     if (!endPlayed) {
